@@ -1,0 +1,14 @@
+{
+  "name": "wait-time validation",
+  "seed": 1,
+  "block_minutes": 6,
+  "prep_s": 30,
+  "drain_s": 90,
+  "warmup_s": 220,
+  "pairs": 1,
+  "max_retries": 1,
+  "require_all_cameras": true,
+  "scenarios": [
+    {"name": "validation", "note": "Load any steady traffic. Time about 20 cars by hand (stopwatch or phone video) from arriving at the queue to crossing the stop line"}
+  ]
+}

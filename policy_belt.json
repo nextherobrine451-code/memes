@@ -1,0 +1,30 @@
+{
+  "type": "policy",
+  "config": {
+    "belt_mode": true,
+    "startup_loss": 0,
+    "discharge_rate": 0.25,
+    "alpha": 0.4,
+    "sharpen": 2.0,
+    "fixed_cycle": {
+      "A": 78,
+      "B": 97
+    },
+    "max_step_s": 15,
+    "yellow_speed_frac": 0.4,
+    "yellow_s": 4.0,
+    "startup_green": {
+      "A": {
+        "NS": 38,
+        "EW": 28
+      },
+      "B": {
+        "NS": 35,
+        "EW": 50
+      }
+    },
+    "deadband": 0.1,
+    "enforce_order": true,
+    "order_margin": 0.1
+  }
+}

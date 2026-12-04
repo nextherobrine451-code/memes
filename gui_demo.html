@@ -1,0 +1,637 @@
+<!-- Author: Adam Oubtrou -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SYNAPSE</title>
+<style>
+:root{
+  --paper:#e6e9e4; --card:#f7f8f5; --ink:#161d22; --dim:#56626a; --line:#c4cbc6;
+  --ns:#2a5bd7; --ew:#e07b1a; --ewT:#a35200;
+  --ok:#1d7a47; --warn:#c98a00; --warnBg:#fff0bd; --okBg:#e1f0e6; --idleBg:#eef0ec;
+  --hl:#ffe27a;
+}
+*{box-sizing:border-box;margin:0}
+html{font-size:clamp(11px,min(.83vw,1.48vh),24px)}
+body{height:100vh;display:grid;grid-template-rows:auto auto 1fr auto;background:var(--paper);color:var(--ink);
+  font-family:"Bahnschrift","DIN Alternate","DIN Condensed","Roboto Condensed","Segoe UI",system-ui,sans-serif;overflow:hidden}
+.top{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:2rem;background:var(--ink);color:#f1f3ef;padding:.8rem 1.5rem}
+.top h1{font-size:1.7rem;font-weight:600;letter-spacing:.01em;white-space:nowrap}
+.top .rule{font-size:1.35rem;color:#d7dcd6;text-align:center}
+.top .rule b{color:#fff;font-weight:600}
+.next{display:flex;flex-direction:column;gap:.35rem;min-width:15rem;font-size:1.1rem;text-align:right}
+.prog{height:.4rem;background:#3a4650;border-radius:.2rem;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:#9fd3b0;transition:width .3s linear}
+#mode{display:inline-block;background:#f2b705;color:var(--ink);font-size:1rem;font-weight:600;padding:.15rem .6rem;border-radius:.2rem;margin-left:.9rem;vertical-align:middle}
+
+#board{display:grid;grid-template-columns:repeat(var(--n,2),minmax(0,1fr));gap:1.5rem;padding:1.1rem 1.5rem 0;min-height:0;overflow:auto}
+.inter{display:flex;flex-direction:column;gap:.8rem;min-height:0}
+.inter>h2{font-size:1.9rem;font-weight:600;line-height:1}
+
+.verdict{padding:.6rem .9rem;border-left:.45rem solid var(--line);background:var(--idleBg);min-height:5.2rem;display:flex;flex-direction:column;justify-content:center;gap:.2rem}
+.verdict .vb{font-size:2rem;font-weight:700;line-height:1.1}
+.verdict .vt{font-size:1.3rem;line-height:1.25;color:var(--dim)}
+.verdict.ok{border-color:var(--ok);background:var(--okBg)}.verdict.ok .vb{color:var(--ok)}
+.verdict.warn{border-color:var(--warn);background:var(--warnBg)}
+
+.ctrlStatus{display:grid;grid-template-columns:auto 1fr;gap:.35rem .8rem;align-items:start;padding:.65rem .9rem;background:var(--card);border:1px solid var(--line);border-left:.45rem solid var(--line);min-height:4.4rem}
+.ctrlStatus.ok{border-left-color:var(--ok)}.ctrlStatus.warn{border-left-color:var(--warn)}.ctrlStatus.info{border-left-color:var(--ns)}
+.ctrlHead{display:flex;align-items:center;gap:.55rem;grid-column:1/-1;font-size:1.35rem;font-weight:700}
+.ctrlBadge{font-size:.9rem;letter-spacing:.04em;padding:.12rem .4rem;border-radius:.2rem;background:var(--idleBg);color:var(--dim)}
+.ctrlStatus.ok .ctrlBadge{background:var(--okBg);color:var(--ok)}.ctrlStatus.warn .ctrlBadge{background:var(--warnBg);color:#765000}.ctrlStatus.info .ctrlBadge{background:#e4eafa;color:#24499c}
+.ctrlCopy{font-size:1.12rem;line-height:1.25;color:var(--dim)}
+.ctrlTiming{font-size:1.05rem;line-height:1.25;color:var(--ink);font-variant-numeric:tabular-nums}
+
+.bars{display:flex;flex-direction:column;gap:.45rem}
+.barrow{display:grid;grid-template-columns:10rem 1fr;align-items:center;gap:.8rem;font-size:1.15rem;color:var(--dim)}
+.bar{position:relative;display:flex;height:2.3rem;background:#d5dad5;border-radius:.2rem;overflow:hidden}
+.bar b{display:flex;align-items:center;padding:0 .7rem;font-size:1.2rem;font-weight:600;white-space:nowrap;overflow:hidden;
+  transition:width .8s ease}
+.bar b.ns{background:var(--ns);color:#fff}
+.bar b.ew{background:var(--ew);color:var(--ink);justify-content:flex-end}
+.bar::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;background:rgba(22,29,34,.55)}
+.bar.idle b{background:transparent;color:var(--dim);font-weight:400}
+.cycleViz{position:relative;padding-top:1.35rem;padding-bottom:.15rem;min-height:3.65rem;--pos:0%}
+.cycleTrack{position:relative;display:flex;height:1.45rem;border-radius:.22rem;overflow:visible;background:#d5dad5;box-shadow:inset 0 0 0 1px rgba(22,29,34,.16)}
+.cycleSeg{height:100%;min-width:0;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:.78rem;font-weight:700;white-space:nowrap;color:#fff;border-right:1px solid rgba(255,255,255,.55)}
+.cycleSeg.ns{background:var(--ns)}.cycleSeg.nsy{background:#8ba6e9;color:#17233f}.cycleSeg.red{background:#657078}.cycleSeg.ew{background:var(--ew);color:#241707}.cycleSeg.ewy{background:#f0bd82;color:#40270e}
+.cycleArrow{position:absolute;z-index:2;left:var(--pos);top:-1.05rem;transform:translateX(-50%);width:0;height:0;border-left:.48rem solid transparent;border-right:.48rem solid transparent;border-top:.78rem solid var(--ink);filter:drop-shadow(0 1px 1px rgba(0,0,0,.22));pointer-events:none}
+.cycleMarker{position:absolute;right:0;top:-1.35rem;transform:translateX(50%);font-size:.82rem;line-height:1;font-weight:800;letter-spacing:.035em;color:var(--ok);white-space:nowrap;background:var(--okBg);border:1px solid var(--ok);border-radius:.18rem;padding:.18rem .35rem;z-index:3}
+.cycleMarker::after{content:"";position:absolute;left:50%;bottom:-.43rem;transform:translateX(-50%);border-left:.35rem solid transparent;border-right:.35rem solid transparent;border-top:.43rem solid var(--ok)}
+.cycleCaption{display:flex;justify-content:space-between;gap:.5rem;margin-top:.28rem;color:var(--dim);font-size:.88rem;line-height:1.1}
+.cycleCaption span:last-child{text-align:right}
+
+
+.lanes{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.lane{background:var(--card);border-top:.4rem solid var(--ns);padding:.8rem 1rem 1rem;display:flex;flex-direction:column;gap:.55rem;min-width:0}
+.lane.EW{border-top-color:var(--ew)}
+.lane header{display:flex;align-items:center;gap:.8rem}
+.lane h3{font-size:1.55rem;font-weight:600;color:var(--ns)}
+.lane.EW h3{color:var(--ewT)}
+.lamp{display:inline-flex;gap:.25rem;background:#20282e;padding:.25rem .4rem;border-radius:1rem;margin-left:auto}
+.lamp i{width:.9rem;height:.9rem;border-radius:50%;background:#46515a}
+.lamp.r i:nth-child(1){background:#e5473c}.lamp.y i:nth-child(2){background:#f5b800}.lamp.g i:nth-child(3){background:#2fc06b}
+.lampTxt{font-size:1.1rem;color:var(--dim);min-width:6.6rem}
+.nums{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.num{display:flex;flex-direction:column;gap:.1rem;min-width:0}
+.num+.num{border-left:2px solid var(--line);padding-left:1rem}
+.v{font-size:5.4rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;width:fit-content;padding:0 .15rem;margin-left:-.15rem}
+.v small{font-size:2rem;font-weight:600;margin-left:.3rem}
+.v.pulse{animation:pulse 1.6s ease-out}
+@keyframes pulse{from{background:var(--hl)}to{background:transparent}}
+.u{font-size:1.15rem;color:var(--dim)}
+.d{font-size:1.25rem;font-weight:600;min-height:1.5rem;font-variant-numeric:tabular-nums}
+.sub{font-size:1.1rem;color:var(--dim)}
+.sub:empty{display:none}
+.cams{display:flex;gap:.6rem}
+.cams figure{flex:1;max-width:12.5rem;min-width:0}
+.cams img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#20282e}
+.cams figcaption{font-size:1rem;color:var(--dim);margin-top:.15rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.charts{display:none;flex-direction:column;gap:.3rem;flex:1;min-height:9rem}
+.chart{flex:1;min-height:0;position:relative}
+.chart svg{position:absolute;inset:0;display:block}
+.chart text{font-family:inherit}
+.ct{font-size:1.1rem;font-weight:600;fill:var(--ink)}
+.yl,.xl{font-size:1rem;fill:var(--dim)}
+.gl{stroke:var(--line);stroke-width:1}
+.ln{fill:none;stroke-width:3.2;stroke-linejoin:round;stroke-linecap:round}
+.ln.ns{stroke:var(--ns)}.ln.ew{stroke:var(--ew)}
+circle.ns{stroke:var(--ns);fill:var(--ns)}circle.ew{stroke:var(--ew);fill:var(--ew)}
+circle.hold{fill:var(--paper)}
+circle{stroke-width:2.5}
+.el{font-size:1.25rem;font-weight:700}.el.ns{fill:var(--ns)}.el.ew{fill:var(--ewT)}
+.empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:1.1rem}
+
+.foot{display:flex;gap:2rem;align-items:center;padding:.5rem 1.5rem;font-size:1rem;color:var(--dim)}
+.foot .sw{display:inline-block;width:.9rem;height:.9rem;margin-right:.4rem;vertical-align:-.1rem}
+#mode.live{background:#9fd3b0}
+.opt{cursor:pointer;margin-left:auto;user-select:none}
+.opt input{margin-right:.4rem}
+.pend{color:var(--ewT);font-weight:600}.runok{color:var(--ok);font-weight:600}
+.num.waiting{outline:2px dashed var(--warn);outline-offset:.3rem;border-radius:.2rem}
+.num.waiting .v{color:var(--dim)}
+.num.running .v{color:var(--ok)}
+.num.complete .v{color:var(--dim);font-size:1.25rem}
+.num.justlive{animation:goGreen 3s ease-out}
+@keyframes goGreen{0%{background:#9fd3b0;outline:3px solid var(--ok);outline-offset:.3rem}100%{background:transparent;outline:3px solid transparent;outline-offset:.3rem}}
+#conn{display:none;position:fixed;left:50%;bottom:2.4rem;transform:translateX(-50%);background:var(--warnBg);border:2px solid var(--warn);
+  padding:.5rem 1rem;font-size:1.1rem}
+body.showcharts .charts{display:flex}
+@media(prefers-reduced-motion:reduce){.bar b,.prog i{transition:none}.v.pulse,.num.justlive{animation:none}}
+
+
+.inter{gap:.55rem}
+.flowTitle{font-size:1.02rem;font-weight:750;letter-spacing:.055em;color:var(--dim);margin-top:.15rem}
+.countCards,.decisionCards{display:grid;grid-template-columns:1fr 1fr;gap:.65rem}
+.countCard,.decisionCard{background:var(--card);padding:.55rem .75rem;border-top:.28rem solid var(--ns);min-width:0}
+.countCard.EW,.decisionCard.EW{border-top-color:var(--ew)}
+.countCard .v,.decisionCard .v{font-size:3.5rem}
+.countCard .u,.decisionCard .u{font-size:.95rem}
+.adjusted{display:flex;flex-direction:column;gap:.45rem;background:var(--card);padding:.65rem .75rem}
+.demandLabels{display:flex;justify-content:space-between;gap:.75rem;font-size:.88rem;font-weight:750}
+.demandTrack{display:flex;width:100%;height:1.25rem;overflow:hidden;background:var(--line);border-radius:3px}
+.demandTrack .ns{width:50%;background:var(--ns);transition:width .25s ease,background-color .2s ease}
+.demandTrack .ew{width:50%;background:var(--ew);transition:width .25s ease,background-color .2s ease}
+.demandTrack .winner{background:var(--ok)}
+.demandTrack .loser{background:#bd443d}
+.demandMeta{font-size:.8rem;color:var(--dim);text-align:right;min-height:1.1em}
+.flowArrow{display:flex;justify-content:center;align-items:center;height:2.5rem;color:var(--ink);font-size:2.6rem;font-weight:300;line-height:1}
+.decisionCard .vrow{display:flex;align-items:center;justify-content:space-between;gap:.65rem}
+.decisionCard .vleft{display:flex;align-items:center;gap:.4rem;min-width:0}
+.decisionCard .delta{font-size:3.15rem;font-weight:1000;line-height:.9;min-width:0;text-align:left;display:inline-flex;align-items:center;margin-left:.05rem;-webkit-text-stroke:1.1px currentColor;text-shadow:0 0 .5px currentColor}
+.decisionCard .delta.hidden{display:none}
+.delta.up{color:var(--ok)}.delta.down{color:#bd443d}.delta.same{color:var(--dim)}
+.activeCommand{border-top:1px solid var(--line);margin-top:.55rem;padding-top:.5rem;display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.activeCommand .cmdLabel{font-size:.72rem;letter-spacing:.055em;font-weight:750;color:var(--dim)}
+.activeCommand .cmdValue{font-size:1.35rem;font-weight:800;white-space:nowrap}
+.activeCommand .cmdValue small{font-size:.8rem;font-weight:650;color:var(--dim)}
+.activeTitle{display:flex;align-items:center;justify-content:space-between;margin-top:.25rem}
+.activeLanes .lane{padding:.55rem .75rem;gap:.35rem}
+.activeLanes .nums{grid-template-columns:1fr}
+.activeLanes .num:first-child{display:none}
+.activeLanes .num+.num{border:0;padding:0}
+.activeLanes .v{font-size:2.7rem}
+.activeLanes .u{font-size:.95rem}
+.activeLanes .lane header{gap:.4rem}
+.activeLanes .lane h3{font-size:1.1rem}
+.activeLanes .lampTxt{font-size:.9rem}
+.activeLanes .bars,.activeLanes .nextPlan{display:none!important}
+
+.bars,.nextPlan{display:none!important}
+
+.top{grid-template-columns:1fr auto;gap:1rem}
+.top .rule{display:none}
+#calibWrap{padding:1.1rem 1.5rem 0}
+#calibWrap:not(:has(#calib.on)){padding:0}
+#calib:not(.on){display:none}
+#calib{display:flex;align-items:center;justify-content:center;background:#f2b705;color:var(--ink);font-size:1.35rem;font-weight:700;padding:.6rem 1rem;border-radius:.25rem}
+.dots{display:inline-flex;align-items:center;gap:.3rem;margin-right:.8rem}
+.dots i{display:block;width:.55rem;height:.55rem;border-radius:50%;background:var(--ink);animation:dotPulse 1.2s ease-in-out infinite}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes dotPulse{0%,60%,100%{transform:scale(.55)}30%{transform:scale(1.4)}}
+@media(prefers-reduced-motion:reduce){.dots i{animation:none}}
+.next{min-width:0;width:18rem;align-items:stretch;text-align:right;font-weight:600;white-space:nowrap}
+.prog{height:.5rem}
+.verdict,.ctrlStatus,.sub,.cams,.charts,.foot,.d{display:none!important}
+.bars{display:flex!important;flex-direction:column;gap:.35rem;margin:.15rem 0 .35rem}
+.bars .barrow:first-child{display:grid;grid-template-columns:11rem 1fr;align-items:center;gap:.8rem;font-size:1.05rem;color:var(--dim)}
+.bars .barrow:not(:first-child),.bars .cycleViz{display:none!important}
+.bars .bar{height:1.65rem;border-radius:.22rem}
+.bars .bar b{font-size:.98rem;padding:0 .5rem}
+.greenChange{display:block!important;min-height:1.25rem;font-size:1.02rem;font-weight:650;line-height:1.2;margin-top:.12rem}
+.greenChange.up{color:var(--ok)}.greenChange.down{color:#bd443d}.greenChange.same{color:var(--dim)}
+.nextPlan{display:none;padding:.55rem .8rem;background:#e1f0e6;border-left:.4rem solid var(--ok);font-size:1.2rem;line-height:1.3}
+.nextPlan.show{display:block}
+.nextPlan b{font-weight:700}
+.planDelta{font-weight:800;white-space:nowrap;margin-left:.12rem}
+.planDelta.up{color:var(--ok)}.planDelta.down{color:#bd443d}.planDelta.same{color:var(--dim)}
+.planPair{white-space:nowrap}
+.lane{gap:.8rem}
+.lane header{min-height:2rem}
+.lampTxt{font-size:1.15rem;font-weight:600;color:var(--ink)}
+.u{font-size:1.2rem;color:var(--dim)}
+
+.author-tag{position:fixed;right:8px;bottom:4px;font:11px/1 Tahoma,Geneva,Verdana,sans-serif;color:#404040;opacity:.75;pointer-events:none;user-select:none;z-index:5}
+</style>
+</head>
+<body>
+<div class="author-tag">GUI: Adam Oubtrou &nbsp;|&nbsp; Backend: Adam Oubtrou, William Yin, Jieheng Cao</div>
+<header class="top">
+  <h1>SYNAPSE<span id="mode">…</span></h1>
+  <div class="rule"></div>
+  <div class="next"><span id="nextTxt">Next update in —</span><div class="prog"><i id="prog"></i></div></div>
+</header>
+
+<div id="calibWrap"><div id="calib" role="status" aria-live="polite"><span class="dots"><i></i><i></i><i></i></span><span id="calibTxt">&nbsp;</span></div></div>
+
+<main id="board"></main>
+
+<footer class="foot">
+  <span><i class="sw" style="background:var(--ns)"></i>North–South</span>
+  <span><i class="sw" style="background:var(--ew)"></i>East–West</span>
+  <span>Arrows compare with the previous update. The thin line on each bar marks an even split. Each cycle also includes yellow and all-red clearance.</span>
+  <label class="opt"><input type="checkbox" id="chk">Show history charts</label>
+</footer>
+<div id="conn">Lost contact with the controller. Showing the last values.</div>
+
+<script>
+(() => {
+const NAME = {NS: 'North–South', EW: 'East–West'};
+const q = new URLSearchParams(location.search);
+const board = document.getElementById('board');
+const built = {};
+const demandState = {};
+let data = null, fetchedAt = 0, fails = 0, busy = false;
+
+const $ = (s, r) => (r || document).querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+
+function laneHTML(ax) {
+  return `<article class="lane ${ax}" data-ax="${ax}">
+    <header><h3>${NAME[ax]}</h3><span class="lamTxt lampTxt" data-f="lampTxt">—</span><span class="lamp" data-f="lamp"><i></i><i></i><i></i></span></header>
+    <div class="nums">
+      <div class="num"><div class="v" data-f="cars">—</div><div class="u" data-f="carsU">vehicles counted</div><div class="d" data-f="carsD"></div></div>
+      <div class="num" data-f="greenBox"><div class="v" data-f="green">—</div><div class="u" data-f="greenU">green time</div><div class="d" data-f="greenD"></div></div>
+    </div>
+    <div class="activeCommand"><span class="cmdLabel">CURRENT TIMING COMMAND</span><span class="cmdValue" data-f="command">—</span></div>
+    <div class="sub" data-f="sofar"></div>
+    <div class="sub" data-f="lights"></div>
+    <div class="cams" data-f="cams"></div>
+  </article>`;
+}
+
+function build(I) {
+  const s = document.createElement('section');
+  s.className = 'inter'; s.dataset.i = I;
+  s.innerHTML = `<h2>Intersection ${I}</h2>
+    <div class="flowTitle">VEHICLES COUNTED</div>
+    <div class="countCards">
+      <div class="countCard NS"><div class="u">NORTH–SOUTH</div><div class="v" data-f="countNS">—</div></div>
+      <div class="countCard EW"><div class="u">EAST–WEST</div><div class="v" data-f="countEW">—</div></div>
+    </div>
+    <div class="flowTitle">GREEN-ADJUSTED DEMAND</div>
+    <div class="adjusted">
+      <div class="demandLabels"><span>NS</span><span>EW</span></div>
+      <div class="demandTrack" role="img" aria-label="Relative green-adjusted demand">
+        <div class="ns" data-f="demandNS"></div><div class="ew" data-f="demandEW"></div>
+      </div>
+      <div class="demandMeta" data-f="demandMeta">Waiting for valid camera counts</div>
+    </div>
+    <div class="flowArrow" aria-hidden="true">↓</div>
+    <div class="flowTitle">PROPOSED GREEN-TIME DECISION</div>
+    <div class="decisionCards">
+      <div class="decisionCard NS"><div class="u">NORTH–SOUTH</div><div class="vrow"><div class="vleft"><div class="v" data-f="planNS">—</div><div class="delta hidden" data-f="deltaNS"></div></div></div></div>
+      <div class="decisionCard EW"><div class="u">EAST–WEST</div><div class="vrow"><div class="vleft"><div class="v" data-f="planEW">—</div><div class="delta hidden" data-f="deltaEW"></div></div></div></div>
+    </div>
+    <div class="activeTitle"><div class="flowTitle">ACTIVE SIGNALS</div><div class="sub" data-f="activeNote"></div></div>
+    <div class="lanes activeLanes">${laneHTML('NS')}${laneHTML('EW')}</div>
+    <div class="charts"><div class="chart" data-f="chCars"></div><div class="chart" data-f="chGreen"></div></div>`;
+  board.appendChild(s);
+  built[I] = s;
+  return s;
+}
+
+function setNum(el, val, html) {
+  const key = String(val);
+  const changed = el.dataset.k !== undefined && el.dataset.k !== key;
+  el.dataset.k = key;
+  el.innerHTML = html;
+  if (changed) { el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse'); }
+}
+const vsLast = (a, b, unit) => { const t = arrow(a, b); return t === '' ? '' : (t === '= same' ? '= same as last update' : (a > b ? t + unit + ' vs last update' : '')); };
+const arrow = (a, b) => (a == null || b == null) ? '' : (a === b ? '= same' : (a > b ? '▲ +' : '▼ −') + Math.abs(a - b));
+
+function setBar(bar, a, b, ta, tb) {
+  const [n, e] = bar.querySelectorAll('b');
+  const tot = (a || 0) + (b || 0);
+  if (a == null || b == null || tot <= 0) {
+    bar.classList.add('idle'); n.style.width = '50%'; e.style.width = '50%';
+    n.textContent = ''; e.textContent = a == null ? 'waiting' : 'nothing counted'; return;
+  }
+  bar.classList.remove('idle');
+  const pa = a / tot * 100;
+  n.style.width = pa + '%'; e.style.width = (100 - pa) + '%';
+  n.textContent = pa >= 14 ? ta : ''; e.textContent = (100 - pa) >= 14 ? tb : '';
+}
+
+function judge(r, rows) {
+  if (!r || r.state === 'wait' || r.state === 'hold') return r;
+  const cur = rows[rows.length - 1], prev = rows[rows.length - 2];
+  const ok2 = prev && prev.cars_ns != null && prev.cars_ew != null && !prev.hold;
+  const n = ok2 ? 2 : 1, thr = (r.threshold || 2) * n;
+  const c = {NS: r.cars.NS + (ok2 ? prev.cars_ns : 0), EW: r.cars.EW + (ok2 ? prev.cars_ew : 0)};
+  const g = r.green, diff = c.NS - c.EW;
+  const out = {cars: c, green: g, n};
+  if (Math.abs(diff) < thr) {
+    out.state = (c.NS + c.EW) < 2 * thr ? 'thin' : (Math.abs(g.NS - g.EW) >= 20 ? 'lopsided' : 'even');
+    return out;
+  }
+  out.more = diff > 0 ? 'NS' : 'EW';
+  const o = out.more === 'NS' ? 'EW' : 'NS';
+  out.state = g[out.more] >= g[o] ? 'ok' : 'violation';
+  return out;
+}
+
+function verdict(r, nextIn) {
+  const N = NAME;
+  if (!r || r.state === 'wait') return ['', 'Counting first window', `First timing in about ${Math.ceil(nextIn)} s.`];
+  if (r.state === 'hold') return ['warn', 'Waiting for a camera', 'A camera at this intersection has no fresh count, so the timing is held until it returns.'];
+  const c = r.cars, g = r.green, span = r.n === 2 ? 'last 2 updates' : 'last update';
+  if (r.state === 'thin') return ['', 'Not enough traffic yet', `Only ${c.NS + c.EW} cars counted in the ${span}.`];
+  if (r.state === 'even') return ['', 'Traffic demand is similar', `${N.NS}: ${c.NS} cars; ${N.EW}: ${c.EW} cars in the ${span}. Green time is ${g.NS} s NS and ${g.EW} s EW.`];
+  if (r.state === 'lopsided') return ['warn', 'Similar traffic, uneven green time', `${N.NS}: ${c.NS} cars; ${N.EW}: ${c.EW} cars in the ${span}. The current allocation is ${g.NS} s NS vs ${g.EW} s EW. See controller status below for whether a revised plan is ready or active.`];
+  const m = r.more, o = m === 'NS' ? 'EW' : 'NS';
+  if (r.state === 'ok') return ['ok', 'Green time favors the busier direction', `${N[m]}: ${c[m]} cars vs ${c[o]} in the ${span}; green is ${g[m]} s vs ${g[o]} s.`];
+  return ['warn', 'Busier direction has less green time', `${N[m]} has ${c[m]} cars vs ${c[o]} in the ${span}, but receives ${g[m]} s of green vs ${g[o]} s. The controller status below shows what happens next.`];
+}
+
+function etaToStart(live, clr) {
+  if (!live || live.remaining == null) return null;
+  const red = 2, yel = Math.max(1, (clr || 12) / 2 - red), r = +live.remaining, ns = +live.ns, ew = +live.ew;
+  switch (live.phase) {
+    case 'NS_GREEN': return r + yel + red + ew + yel + red;
+    case 'NS_YELLOW': return r + red + ew + yel + red;
+    case 'EW_GREEN': return r + yel + red;
+    case 'EW_YELLOW': return r + red;
+    case 'ALL_RED': return live.after === 'NS_YELLOW' ? r + ew + yel + red : r;
+  }
+  return null;
+}
+
+function lamp(live, ax) {
+  if (!live) return ['', 'no light data'];
+  if (live.flash) return ['y', 'flashing'];
+  const ph = live.phase || '';
+  if (ph === ax + '_GREEN') return ['g', 'green'];
+  if (ph === ax + '_YELLOW') return ['y', 'yellow'];
+  return ['r', 'red'];
+}
+
+function renderCams(box, cams) {
+  const list = cams.filter(c => c.configured);
+  const sig = list.map(c => c.name).join();
+  if (box.dataset.sig !== sig) {
+    box.dataset.sig = sig;
+    box.innerHTML = list.length ? list.map(c => `<figure data-n="${c.name}"><img alt="${esc(c.dir)} camera"><figcaption></figcaption></figure>`).join('')
+                                : '<div class="sub">No camera on this lane</div>';
+  }
+  list.forEach(c => {
+    const f = box.querySelector(`[data-n="${c.name}"]`); if (!f) return;
+    f.querySelector('figcaption').textContent = `${c.dir}${c.live == null ? '' : ' · ' + c.live + ' counted'}`;
+    const im = new Image();
+    im.onload = () => { f.querySelector('img').src = im.src; };
+    im.src = `/thumb/${c.name}.jpg?t=${Date.now()}`;
+  });
+}
+
+function niceRange(vals, kind) {
+  const v = vals.filter(x => x != null);
+  if (kind === 'cars') { const hi = Math.max(6, Math.ceil((v.length ? Math.max(...v) : 0) * 1.2)); return [0, hi % 2 ? hi + 1 : hi]; }
+  let lo = v.length ? Math.min(...v) - 6 : 20, hi = v.length ? Math.max(...v) + 6 : 60;
+  lo = Math.max(0, Math.floor(lo / 10) * 10); hi = Math.ceil(hi / 10) * 10;
+  if (hi - lo < 30) hi = lo + 30;
+  return [lo, hi];
+}
+
+function chart(el, o) {
+  const W = el.clientWidth, H = el.clientHeight;
+  if (W < 60 || H < 40) return;
+  if (o.rows.length < 2) { el.innerHTML = `<div class="empty">${esc(o.title)}: shows after the second update</div>`; return; }
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const L = 2.6 * rem, R = 3 * rem, T = 2.1 * rem, B = o.showX ? 1.8 * rem : .5 * rem, N = 8;
+  const x = i => L + (W - L - R) * i / (N - 1);
+  const [lo, hi] = o.range, y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  const mid = (lo + hi) / 2, ticks = [lo, mid, hi];
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(o.title)}"><text class="ct" x="0" y="${1.1 * rem}">${esc(o.title)}</text>`;
+  ticks.forEach(t => { s += `<line class="gl" x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}"/><text class="yl" x="${L - 8}" y="${y(t) + 4}" text-anchor="end">${t}</text>`; });
+  if (o.showX) o.rows.forEach((r, i) => {
+    s += `<text class="xl" x="${x(i)}" y="${H - 3}" text-anchor="middle">${new Date(r.t * 1000).toLocaleTimeString([], {hour12: false})}</text>`;
+  });
+  const ends = [];
+  ['ns', 'ew'].forEach(k => {
+    const vals = o.rows.map(r => r[o.key + '_' + k]);
+    let seg = [], paths = [];
+    vals.forEach((v, i) => { if (v == null) { if (seg.length) paths.push(seg); seg = []; } else seg.push(x(i) + ',' + y(v)); });
+    if (seg.length) paths.push(seg);
+    paths.forEach(p => { if (p.length > 1) s += `<polyline class="ln ${k}" points="${p.join(' ')}"/>`; });
+    vals.forEach((v, i) => { if (v != null) s += `<circle class="${k}${o.holdMark && o.rows[i].hold ? ' hold' : ''}" cx="${x(i)}" cy="${y(v)}" r="5"/>`; });
+    let li = -1; vals.forEach((v, i) => { if (v != null) li = i; });
+    if (li >= 0) ends.push({k, v: vals[li], x: x(li), y: y(vals[li])});
+  });
+  if (ends.length === 2 && Math.abs(ends[0].y - ends[1].y) < 1.3 * rem) {
+    const up = ends[0].y <= ends[1].y ? 0 : 1; ends[up].y -= .7 * rem; ends[1 - up].y += .7 * rem;
+  }
+  ends.forEach(e => { s += `<text class="el ${e.k}" x="${e.x + 12}" y="${e.y + 5}">${e.v}</text>`; });
+  el.innerHTML = s + '</svg>';
+}
+
+function renderControllerStatus(root, S, d) {
+  const box = $('[data-f="ctrlStatus"]', root);
+  const badge = $('[data-f="ctrlBadge"]', root);
+  const copy = $('[data-f="ctrlCopy"]', root);
+  const timing = $('[data-f="ctrlTiming"]', root);
+  const plan = S.plan, live = S.live;
+  let cls = 'info', label = 'WAITING', message = 'Waiting for the first completed traffic analysis.', detail = '';
+  const fmt = v => v == null ? '—' : `${v} s`;
+  const planText = plan ? `Calculated plan: NS ${fmt(plan.ns)} · EW ${fmt(plan.ew)}` : '';
+  const liveText = live && live.ns != null && live.ew != null ? `Currently running: NS ${fmt(live.ns)} · EW ${fmt(live.ew)}` : 'Current board timing is unavailable.';
+
+  if (d.evaluating) {
+    cls = 'info'; label = 'EVALUATING';
+    message = 'SYNAPSE is processing the latest vehicle counts and calculating a timing plan.';
+    detail = planText;
+  } else if (!plan) {
+    label = 'WAITING FOR DATA';
+    message = 'The controller has not produced a timing plan yet.';
+  } else if (live && live.pending === true) {
+    cls = 'warn'; label = 'NEW PLAN READY';
+    message = d.demo ? 'The simulation has calculated a revised plan and queued it for the next cycle start.' : 'A revised timing plan has been sent to the signal controller and is queued for the next cycle start.';
+    detail = `${liveText}<br>${planText}<br><b>It is not active yet.</b>`;
+  } else if (d.send && live && live.pending === false && live.ns != null && live.ew != null && Number(live.ns) === Number(plan.ns) && Number(live.ew) === Number(plan.ew)) {
+    cls = 'ok'; label = 'PLAN ACTIVE';
+    message = 'The signal controller reports that the latest calculated timing plan is now active.';
+    detail = liveText;
+  } else if (!d.send && d.demo && live && live.ns != null && live.ew != null && Number(live.ns) === Number(plan.ns) && Number(live.ew) === Number(plan.ew)) {
+    cls = 'ok'; label = 'SIMULATED PLAN ACTIVE';
+    message = 'The simulation is running with the latest calculated timing plan. No physical signal boards are connected in demo mode.';
+    detail = liveText;
+  } else if (!d.send) {
+    cls = 'warn'; label = 'PLAN NOT SENT';
+    message = 'A timing plan has been calculated, but command transmission is disabled. The physical lights are not being changed.';
+    detail = `${liveText}<br>${planText}`;
+  } else if (!live) {
+    cls = 'warn'; label = 'AWAITING BOARD CONFIRMATION';
+    message = 'A timing plan has been calculated, but the signal controller is not reporting its current state. Activation cannot yet be confirmed.';
+    detail = planText;
+  } else {
+    cls = 'warn'; label = 'VERIFYING ACTIVATION';
+    message = 'The board timing does not yet match the latest plan, and the board has not reported it as pending. Check the board connection and status.';
+    detail = `${liveText}<br>${planText}`;
+  }
+  box.className = `ctrlStatus ${cls}`;
+  badge.textContent = label;
+  copy.textContent = message;
+  timing.innerHTML = detail;
+}
+
+function update(d) {
+  const ids0 = Object.keys(d.inters);
+  d.calibrating = ids0.length > 0 && ids0.every(i => !d.inters[i].plan);
+  const mo = document.getElementById('mode'); mo.textContent = d.demo ? 'SIMULATED' : 'LIVE'; mo.className = d.demo ? '' : 'live';
+  
+  
+  const ids = Object.keys(d.inters);
+  board.style.setProperty('--n', Math.max(1, ids.length));
+  Object.keys(built).forEach(i => { if (!ids.includes(i)) { built[i].remove(); delete built[i]; } });
+  ids.forEach(I => {
+    const root = built[I] || build(I), S = d.inters[I], F = k => $(`[data-f="${k}"]`, root);
+    const rows = d.history.filter(h => h[I]).map(h => ({t: h.t, ...h[I]})).slice(-8);
+    const cur = rows[rows.length - 1], prev = rows[rows.length - 2];
+    const pendingPlan = !!(S.plan && S.live && (S.live.pending != null ? S.live.pending : (S.live.ns !== S.plan.ns || S.live.ew !== S.plan.ew)));
+    const activeNS = S.live && S.live.ns != null ? Number(S.live.ns) : (S.plan ? Number(S.plan.ns) : null);
+    const activeEW = S.live && S.live.ew != null ? Number(S.live.ew) : (S.plan ? Number(S.plan.ew) : null);
+    const planNS = S.plan ? Number(S.plan.ns) : null, planEW = S.plan ? Number(S.plan.ew) : null;
+    
+    
+    
+    const countNS = S.decision_counts?.NS ?? null;
+    const countEW = S.decision_counts?.EW ?? null;
+    F('countNS').textContent = countNS == null ? '—' : Math.round(countNS);
+    F('countEW').textContent = countEW == null ? '—' : Math.round(countEW);
+    const decisionKey = String(S.decision_t ?? 'none');
+    let ds = demandState[I];
+    
+    
+    if (!ds || ds.decisionKey !== decisionKey) {
+      const completed = ds && ds.latest && (ds.latest.ns + ds.latest.ew > 0) ? {...ds.latest} : (ds && ds.frozen ? {...ds.frozen} : null);
+      ds = demandState[I] = {decisionKey, latest: {ns: 0, ew: 0}, frozen: completed, hasFresh: false};
+    }
+    const adj = S.adjusted;
+    if (adj && Number.isFinite(Number(adj.NS)) && Number.isFinite(Number(adj.EW))) {
+      ds.latest = {ns: Math.max(0, Number(adj.NS)), ew: Math.max(0, Number(adj.EW))};
+      if (ds.latest.ns + ds.latest.ew > 0) ds.hasFresh = true;
+    }
+    const shown = ds.hasFresh ? ds.latest : (ds.frozen || ds.latest);
+    const totalDemand = shown.ns + shown.ew;
+    const nsPct = totalDemand > 0 ? 100 * shown.ns / totalDemand : 50;
+    const ewPct = 100 - nsPct;
+    const frozen = !ds.hasFresh && !!ds.frozen;
+    const nsEl = F('demandNS'), ewEl = F('demandEW');
+    nsEl.style.width = `${nsPct}%`; ewEl.style.width = `${ewPct}%`;
+    nsEl.className = `ns${frozen ? (shown.ns >= shown.ew ? ' winner' : ' loser') : ''}`;
+    ewEl.className = `ew${frozen ? (shown.ew > shown.ns ? ' winner' : ' loser') : ''}`;
+    F('demandMeta').textContent = frozen
+      ? `Decision made · ${shown.ns >= shown.ew ? 'NS' : 'EW'} had higher adjusted demand`
+      : (ds.hasFresh ? 'Updating as vehicles are counted' : 'Waiting for valid camera counts');
+    const proposed = S.plan || {};
+    F('planNS').innerHTML = proposed.ns == null ? '—' : `${proposed.ns}<small>s</small>`;
+    F('planEW').innerHTML = proposed.ew == null ? '—' : `${proposed.ew}<small>s</small>`;
+    const deltaMarkup = ax => {
+      const v = Number(proposed[ax.toLowerCase()]), active = Number(S.live?.[ax.toLowerCase()]);
+      if (!Number.isFinite(v) || !Number.isFinite(active)) return ['',''];
+      const d = Math.round(v-active);
+      return d > 0 ? ['⬆','up'] : d < 0 ? ['⬇','down'] : ['➡','same'];
+    };
+    for (const ax of ['NS','EW']) { const [sym, cls] = deltaMarkup(ax); const el=F(ax==='NS'?'deltaNS':'deltaEW'); el.textContent=sym; el.className='delta '+cls+(!frozen ? ' hidden' : ''); }
+    F('activeNote').textContent = pendingPlan ? 'New plan queued · activates next cycle' : 'Currently executing';
+
+    const cars = {}, green = {}; let anyPend = false;
+    ['NS', 'EW'].forEach(ax => {
+      const L = S.lanes[ax], lane = $(`.lane.${ax}`, root), f = k => $(`[data-f="${k}"]`, lane);
+      cars[ax] = L.live_count == null ? 0 : L.live_count; green[ax] = S.plan ? S.plan[ax.toLowerCase()] : null;
+      const kk = ax.toLowerCase();
+      const commanded = S.live && S.live[kk] != null ? Number(S.live[kk]) : (S.plan && S.plan[kk] != null ? Number(S.plan[kk]) : null);
+      f('command').innerHTML = Number.isFinite(commanded) ? `${commanded}<small> s ${ax}</small>` : '—';
+      setNum(f('cars'), cars[ax], String(cars[ax]));
+      f('carsU').textContent = L.counting_green ? 'vehicles this green' : 'vehicles last green';
+      const delta = L.count_delta;
+      f('carsD').textContent = !L.counting_green && delta != null
+        ? `${delta > 0 ? '▲ +' : delta < 0 ? '▼ ' : '= '}${Math.abs(delta)} since last green`
+        : '';
+      f('sofar').textContent = '';
+      
+      const lv = S.live, haveLive = !!(lv && lv[kk] != null && lv.remaining != null && S.plan);
+      const clr = (S.plan && S.plan.clearance) || 12, RED = 2, YEL = Math.max(1, clr / 2 - RED);
+      const pend = haveLive && (lv.pending != null ? !!lv.pending : (lv.ns !== S.plan.ns || lv.ew !== S.plan.ew));
+      let mode = '', big = green[ax], label = 'of green time', eta = null, cnt = '', note = '';
+      if (haveLive) {
+        const ph = lv.phase, r = +lv.remaining, runVal = lv[kk], newVal = S.plan[kk], nsNext = pend ? S.plan.ns : lv.ns;
+        const isThisGreen = ph === ax + '_GREEN';
+        if (isThisGreen) { lane.dataset.wasGreen = '1'; lane.dataset.completed = '0'; }
+        else if (lane.dataset.wasGreen === '1') { lane.dataset.wasGreen = '0'; lane.dataset.completed = '1'; }
+        const toBoundary = etaToStart(lv, clr);
+        let shown = runVal;
+        if (isThisGreen) { mode = 'green'; big = Math.ceil(r); label = 'green left'; cnt = r; }
+        else {
+          mode = 'next'; label = 'next green time';
+          if (ax === 'NS') { eta = toBoundary; shown = pend ? newVal : runVal; }
+          else if (ph === 'NS_GREEN' || ph === 'NS_YELLOW' || (ph === 'ALL_RED' && lv.after === 'NS_YELLOW')) {
+            eta = ph === 'NS_GREEN' ? r + YEL + RED : (ph === 'NS_YELLOW' ? r + RED : r); shown = runVal;
+          } else { eta = toBoundary + nsNext + YEL + RED; shown = pend ? newVal : runVal; }
+          big = shown;
+        }
+      }
+      if (mode !== 'green' && lane.dataset.completed === '1') { mode = 'complete'; big = null; label = 'until next cycle'; eta = null; cnt = ''; }
+      const greenEl = f('green');
+      if (mode === 'green') greenEl.innerHTML = `${big}<small>s</small>`;
+      else if (mode === 'complete') greenEl.textContent = 'Complete';
+      else setNum(greenEl, big, big == null ? '\u2014' : `${big}<small>s</small>`);
+      const box = f('greenBox'); box.classList.remove('waiting', 'running', 'complete'); if (mode === 'green') box.classList.add('running'); if (mode === 'complete') box.classList.add('complete');
+      f('greenU').textContent = label;
+      
+      
+      f('greenD').textContent = '';
+      lane.dataset.cnt = cnt; lane.dataset.eta = eta == null ? '' : eta;
+      f('lights').innerHTML = mode === 'green' ? '<span class="runok">\u2714 Running now</span>' : (mode === 'complete' ? '<span class="runok">Complete · until next cycle</span>' : '');
+      anyPend = anyPend || !!pend;
+      renderCams(f('cams'), L.cams);
+      lane.dataset.rem = S.live && S.live.phase === ax + '_GREEN' && S.live.remaining != null ? S.live.remaining : '';
+      const [lc, lt] = lamp(S.live, ax);
+      f('lamp').className = 'lamp ' + lc; lane.dataset.lamp = lt;
+    });
+    chart(F('chCars'), {title: 'Cars counted per update', key: 'cars', rows, range: niceRange(rows.flatMap(r => [r.cars_ns, r.cars_ew]), 'cars'), showX: false});
+    chart(F('chGreen'), {title: 'Seconds of green per update', key: '', rows: rows.map(r => ({...r, _ns: r.ns, _ew: r.ew})), range: niceRange(rows.flatMap(r => [r.ns, r.ew]), 'green'), showX: true, holdMark: true});
+  });
+  tick();
+}
+
+function updateCycleArrow(viz, dt) {
+  const phase = viz.dataset.phase;
+  if (!phase) return;
+  const ns = +viz.dataset.ns, ew = +viz.dataset.ew, clr = +viz.dataset.clearance || 12;
+  const red = 2, yel = Math.max(1, clr / 2 - red);
+  const remaining = Math.max(0, +viz.dataset.remaining - dt);
+  const parts = {NS_GREEN:[0,ns], NS_YELLOW:[ns,yel], ALL_RED_NS:[ns+yel,red],
+    EW_GREEN:[ns+yel+red,ew], EW_YELLOW:[ns+yel+red+ew,yel], ALL_RED_EW:[ns+yel+red+ew+yel,red]};
+  let key = phase;
+  if (phase === 'ALL_RED') key = viz.dataset.after === 'NS_YELLOW' ? 'ALL_RED_NS' : 'ALL_RED_EW';
+  const seg = parts[key];
+  if (!seg) return;
+  const elapsed = Math.max(0, seg[1] - remaining);
+  const total = +viz.dataset.total || (ns + ew + 2*yel + 2*red);
+  const pct = Math.max(0, Math.min(100, (seg[0] + elapsed) / total * 100));
+  viz.style.setProperty('--pos', pct + '%');
+}
+
+function tick() {
+  if (!data) return;
+  const dt = (Date.now() - fetchedAt) / 1000;
+  const left = Math.max(0, data.next_in - dt);
+  document.getElementById('nextTxt').textContent = `Update in ${Math.ceil(left)} s`;
+  const cb = document.getElementById('calib');
+  if (data.calibrating && fails < 3) {
+    const n = Math.ceil(left), counting = !data.evaluating && n > 0;
+    document.getElementById('calibTxt').textContent = counting ? `Calibrating. Traffic analysis completes in ${n} s.` : 'Calibrating. Analyzing traffic now';
+    cb.classList.add('on');
+  } else cb.classList.remove('on');
+  document.getElementById('prog').style.width = Math.min(100, Math.max(0, (1 - left / Math.max(1, data.interval)) * 100)) + '%';
+  document.querySelectorAll('.cycleViz').forEach(v => updateCycleArrow(v, dt));
+  document.querySelectorAll('.lane').forEach(l => {
+    const t = $('[data-f="lampTxt"]', l), r = l.dataset.rem;
+    t.textContent = l.dataset.lamp || '—';
+    if (l.dataset.cnt !== '' && l.dataset.cnt != null) $('[data-f="green"]', l).innerHTML = `${Math.max(0, Math.ceil(l.dataset.cnt - dt))}<small>s</small>`;
+    const e = l.dataset.eta, el = $('[data-f="eta"]', l);
+    if (el && e !== '' && e != null) { const left = Math.ceil(e - dt); el.textContent = left > 0 ? `Its green starts in ~${left} s` : 'Starting now…'; }
+  });
+}
+
+async function poll() {
+  if (busy) return; busy = true;
+  try {
+    const r = await fetch('/api/demo', {cache: 'no-store'});
+    if (!r.ok) throw new Error(r.status);
+    data = await r.json(); fetchedAt = Date.now(); fails = 0;
+    document.getElementById('conn').style.display = 'none';
+    update(data);
+  } catch (e) {
+    if (++fails >= 3) document.getElementById('conn').style.display = 'block';
+  } finally { busy = false; }
+}
+poll(); setInterval(poll, 1000); setInterval(tick, 250);
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => data && update(data), 150); });
+})();
+</script>
+</body>
+</html>

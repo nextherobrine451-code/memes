@@ -1,0 +1,380 @@
+<!-- Author: Adam Oubtrou -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Belt Control</title>
+<style>
+:root{--bg:#008080;--panel:#c0c0c0;--panel2:#c0c0c0;--line:#808080;--text:#000;--dim:#404040;--ok:#007000;--bad:#c00000;--warn:#8a5a00;--accent:#000080}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:12px/1.35 Tahoma,"MS Sans Serif",Geneva,Verdana,sans-serif}
+#app{display:grid;grid-template-columns:330px 1fr;height:100vh;padding:6px;gap:6px}
+.raised{border:2px solid;border-color:#fff #404040 #404040 #fff;box-shadow:inset -1px -1px #808080,inset 1px 1px #dfdfdf}
+aside,main{background:#c0c0c0;border:2px solid;border-color:#fff #404040 #404040 #fff;box-shadow:inset -1px -1px #808080,inset 1px 1px #dfdfdf;overflow-y:auto}
+aside{padding:3px 8px 8px}
+main{padding:0 12px 12px}
+h1{font-size:12px;margin:0 0 8px}
+h2{font-size:12px;font-weight:700;letter-spacing:0;text-transform:none;color:#000;margin:14px 0 8px;padding-bottom:3px;border-bottom:1px solid #808080;box-shadow:0 1px #fff}
+.tb,aside h1,dialog h1{display:flex;align-items:center;background:linear-gradient(90deg,#000080,#1084d0);color:#fff;font-weight:700;font-size:12px;padding:3px 4px}
+.tb::after,aside h1::after,dialog h1::after{content:"_ \25A1 X";margin-left:auto;background:#c0c0c0;color:#000;border:2px solid;border-color:#fff #404040 #404040 #fff;padding:0 4px;letter-spacing:3px;font-size:10px;line-height:12px}
+aside h1{margin:0 -5px 10px;position:sticky;top:0;z-index:5}
+.tb{margin:0 -12px 12px;position:sticky;top:0;z-index:5}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip,.tag{padding:2px 8px;border-radius:0;background:#c0c0c0;border:1px solid;border-color:#808080 #fff #fff #808080;font-size:12px;color:#000}
+.chip.ok{color:var(--ok);font-weight:700}.chip.bad{color:var(--bad);font-weight:700}.chip.warn{color:var(--warn);font-weight:700}
+.cam{display:grid;grid-template-columns:72px 1fr auto;gap:8px;align-items:center;width:100%;text-align:left;background:#c0c0c0;color:#000;border:2px solid;border-color:#fff #404040 #404040 #fff;box-shadow:inset -1px -1px #808080,inset 1px 1px #dfdfdf;border-radius:0;padding:4px;margin-bottom:5px;cursor:pointer}
+.cam.sel{background:#000080;color:#fff;border-color:#404040 #fff #fff #404040;box-shadow:none}
+.cam img{width:72px;height:41px;object-fit:cover;background:#000;display:block;border:1px solid;border-color:#808080 #fff #fff #808080}
+.cam .n{font-weight:700;font-size:12px}.cam .s{font-size:11px;color:var(--dim)}
+.cam.sel .s,.cam.sel .v small{color:#c0c0c0}
+.cam .v{font-size:16px;font-weight:700;text-align:right}.cam .v small{display:block;font-size:10px;color:var(--dim);font-weight:400}
+.dot{display:inline-block;width:8px;height:8px;margin-right:5px;background:#808080;border:1px solid #000}.dot.on{background:#00d000}.dot.off{background:#ff2020}
+button,.btn,select,input{font:inherit;color:inherit}
+button,.btn{background:#c0c0c0;color:#000;border:2px solid;border-color:#fff #404040 #404040 #fff;box-shadow:inset -1px -1px #808080,inset 1px 1px #dfdfdf;border-radius:0;padding:3px 12px;min-height:23px;cursor:pointer}
+button:active:not(:disabled){border-color:#404040 #fff #fff #404040;box-shadow:inset 1px 1px #808080;padding:4px 11px 2px 13px}
+button.primary{font-weight:700;outline:1px solid #000;outline-offset:0}
+button.danger{color:var(--bad)}
+button:disabled{color:#808080;text-shadow:1px 1px #fff;cursor:default}
+input[type=text],input[type=number],input[type=password],select{width:100%;background:#fff;color:#000;border:2px solid;border-color:#808080 #fff #fff #808080;box-shadow:inset 1px 1px #404040;border-radius:0;padding:2px 4px}
+label{display:block;font-size:12px;color:#000;margin:8px 0 3px}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.kv{font-size:11px;color:var(--dim);margin:6px 0}.kv b{color:#000;font-weight:700}
+.switch{display:flex;align-items:center;justify-content:space-between;background:#c0c0c0;border:2px solid;border-color:#808080 #fff #fff #808080;padding:7px 9px}
+.sw{position:relative;width:46px;height:22px;background:#fff;border:2px solid;border-color:#808080 #fff #fff #808080;box-shadow:inset 1px 1px #404040;cursor:pointer}
+.sw::after{content:"OFF";position:absolute;top:1px;left:1px;width:20px;height:16px;background:#c0c0c0;border:2px solid;border-color:#fff #404040 #404040 #fff;font-size:8px;font-weight:700;line-height:12px;text-align:center;color:#000}
+.sw.on{background:var(--bad)}.sw.on::after{content:"ON";left:21px}
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.top h1{font-size:18px;margin:0;font-weight:700}.top .sp{flex:1}
+.vwrap{position:relative;max-width:1100px;aspect-ratio:16/9;background:#000;overflow:hidden;border:2px solid;border-color:#808080 #fff #fff #808080;box-shadow:inset 1px 1px #404040}
+.vwrap img#feed{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block}
+#draw{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#draw.edit{pointer-events:auto;cursor:crosshair}
+.hud{position:absolute;padding:6px 10px;background:rgba(0,0,0,.72);color:#fff;pointer-events:none}
+#hudL{left:12px;top:12px}#hudR{right:12px;top:12px;text-align:right}#hudB{left:12px;bottom:12px;font-size:12px;color:#e0e0e0}
+.hud .big{font-size:32px;font-weight:700;line-height:1;font-family:"Courier New",monospace}.hud .lbl{font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#c0c0c0}
+#banner{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:#ffffe1;color:#000;border:1px solid #000;padding:5px 12px;font-weight:700;display:none;white-space:nowrap}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin:14px 0;max-width:1100px}
+.card{background:#c0c0c0;border:2px solid;border-color:#fff #404040 #404040 #fff;box-shadow:inset -1px -1px #808080,inset 1px 1px #dfdfdf;padding:8px 10px}
+.card .l{font-size:11px;font-weight:700;color:#000}
+.card .x{font-size:20px;font-weight:700;margin:4px 0;padding:2px 6px;background:#fff;color:#000;border:2px solid;border-color:#808080 #fff #fff #808080;box-shadow:inset 1px 1px #404040;font-family:"Courier New",monospace}
+.card .y{font-size:11px;color:var(--dim);min-height:16px}
+.card.live{background:#00c000}.card.live .l,.card.live .y{color:#000;font-weight:700}
+.card.live .x{background:#d8ffd8;border-color:#006000 #80ff80 #80ff80 #006000}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:1100px}
+table{width:100%;border-collapse:collapse;font-size:12px;background:#fff;color:#000}
+th,td{text-align:left;padding:3px 6px}
+th{background:#c0c0c0;border:2px solid;border-color:#fff #404040 #404040 #fff;font-size:12px;font-weight:700;color:#000;text-transform:none;letter-spacing:0}
+tr.pick{cursor:pointer}tr.pick:hover td{background:#e8e8f8}tr.sel td{background:#000080;color:#fff!important}
+.box{background:#c0c0c0;border:2px solid;border-color:#808080 #fff #fff #808080;padding:0 8px 10px}
+.box h3{margin:0 -8px 8px;font-size:12px;padding:3px 6px;background:linear-gradient(90deg,#000080,#1084d0);color:#fff}
+#logbox{max-height:220px;overflow:auto;font:12px/1.5 "Courier New",monospace;color:#000;background:#fff;padding:3px 5px;border:2px solid;border-color:#808080 #fff #fff #808080;box-shadow:inset 1px 1px #404040}#logbox div span{color:#808080}
+#toast{position:fixed;right:18px;bottom:18px;background:#ffffe1;color:#000;border:1px solid #000;box-shadow:3px 3px 0 #404040;padding:7px 11px;display:none;max-width:420px;z-index:9}
+#toast.bad{border:2px solid var(--bad)}
+dialog{background:#c0c0c0;color:#000;border:2px solid;border-color:#fff #404040 #404040 #fff;box-shadow:inset -1px -1px #808080,inset 1px 1px #dfdfdf,4px 4px 0 rgba(0,0,0,.5);border-radius:0;padding:3px;width:min(560px,94vw)}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+dialog h1{margin:0 0 8px}
+dialog>*:not(h1){margin-left:10px;margin-right:10px}
+dialog>*:last-child{margin-bottom:10px}
+.g8{display:grid;grid-template-columns:110px 1fr auto;gap:6px 10px;align-items:center}.g8 span{font-size:12px;color:#000}
+.tbtn{padding:1px 8px;font-size:11px;min-width:48px;min-height:21px}
+.ck{display:grid;grid-template-columns:14px 1fr;gap:10px;padding:7px 0;border-bottom:1px solid #808080;box-shadow:0 1px #fff}
+.ck .d{width:10px;height:10px;margin-top:4px;background:#808080;border:1px solid #000}
+.ck .d.ok{background:#00d000}.ck .d.warn{background:#ffd000}.ck .d.fail{background:#ff2020}.ck .d.info{background:#a0a0a0}
+.ck b{font-weight:700}.ck div div{font-size:11px;color:var(--dim);margin-top:2px;overflow-wrap:anywhere}
+#ckVerdict{padding:6px 9px;background:#fff;border:2px solid;border-color:#808080 #fff #fff #808080;box-shadow:inset 1px 1px #404040;font-weight:700;margin:10px 10px 4px}
+#ckVerdict.ok{color:var(--ok)}#ckVerdict.warn{color:var(--warn)}#ckVerdict.fail{color:var(--bad)}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:12px;align-items:start;max-width:1400px}
+.side{display:flex;flex-direction:column;gap:8px}
+.side .card{padding:6px 8px}
+.side .card .x{font-size:20px;margin:3px 0}
+.side .card .y{overflow-wrap:anywhere}
+@media(max-width:1100px){.stage{grid-template-columns:1fr}}
+@media(max-width:900px){#app{grid-template-columns:1fr;height:auto}.grid2{grid-template-columns:1fr}}
+.bigstop{width:100%;margin-top:10px;padding:10px 6px;font-size:15px;font-weight:700;color:#fff;background:#c00000;border:2px solid;border-color:#ff8080 #600000 #600000 #ff8080;box-shadow:inset -1px -1px #800000,inset 1px 1px #e04040;min-height:46px}
+.bigstop small{display:block;font-size:10px;font-weight:400}
+.bigstop:active:not(:disabled){border-color:#600000 #ff8080 #ff8080 #600000;box-shadow:inset 1px 1px #800000}
+.bigstop.resume{background:#c0c0c0;color:#000;border-color:#fff #404040 #404040 #fff;box-shadow:inset -1px -1px #808080,inset 1px 1px #dfdfdf;outline:1px solid #000}
+.bigstop.resume:active:not(:disabled){border-color:#404040 #fff #fff #404040;box-shadow:inset 1px 1px #808080}
+.boxes{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:1100px}
+@media(max-width:1100px){.boxes{grid-template-columns:1fr}}
+.box{padding-bottom:12px}
+.mot{margin:10px 0 4px}
+.lanes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+@media(max-width:560px){.lanes{grid-template-columns:1fr}}
+.lane{padding:6px;border:2px solid;border-color:#808080 #fff #fff #808080}
+.lane .mot{margin-top:0}
+.lane .set{grid-template-columns:1fr 128px;font-size:11px}
+.lane .set select,.lane .set input[type=number]{width:100%}
+.lane .tbtn2{width:100%;margin-top:6px}
+.mot .nm{font-weight:700;display:flex;justify-content:space-between;align-items:baseline}
+.mot .nm span{font-weight:400;font-size:11px;color:var(--dim)}
+.sl{display:grid;grid-template-columns:1fr 64px 18px;gap:8px;align-items:center;margin:4px 0}
+.sl .u{font-size:12px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;margin:0;padding:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;background:#808080;border:1px solid;border-color:#404040 #fff #fff #404040}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:22px;margin-top:-9px;background:#c0c0c0;border:2px solid;border-color:#fff #404040 #404040 #fff;box-shadow:inset -1px -1px #808080;border-radius:0}
+input[type=range]::-moz-range-track{height:4px;background:#808080;border:1px solid;border-color:#404040 #fff #fff #404040}
+input[type=range]::-moz-range-thumb{width:8px;height:18px;background:#c0c0c0;border:2px solid;border-color:#fff #404040 #404040 #fff;border-radius:0}
+input[type=range]:disabled{opacity:.5;cursor:default}
+input:disabled,select:disabled{color:#808080;background:#e0e0e0}
+.prog{height:18px;background:#fff;border:2px solid;border-color:#808080 #fff #fff #808080;box-shadow:inset 1px 1px #404040;padding:1px;margin-top:4px}
+.prog i{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,#000080 0 8px,transparent 8px 10px);transition:width .25s linear}
+.nowtxt{font-size:11px;color:var(--dim);margin-top:3px}
+.nowtxt b{color:#000}
+.set{display:grid;grid-template-columns:1fr 170px;gap:6px 10px;align-items:center;margin-top:6px}
+.set label{margin:0}
+.set .help{grid-column:1/-1;font-size:11px;color:var(--dim);margin:-3px 0 2px}
+.status{font-size:11px;margin:6px 0 2px;padding:3px 6px;background:#fff;border:2px solid;border-color:#808080 #fff #fff #808080;box-shadow:inset 1px 1px #404040}
+.status.ok b{color:var(--ok)}.status.bad b{color:var(--bad)}.status.warn b{color:var(--warn)}
+.ck2{display:flex;align-items:center;gap:6px}.ck2 input{width:auto}
+.inline-btns{display:flex;gap:8px;margin-top:10px}
+.inline-btns button{flex:1}
+.author-tag{position:fixed;right:8px;bottom:4px;font:11px/1 Tahoma,Geneva,Verdana,sans-serif;color:#404040;opacity:.75;pointer-events:none;user-select:none;z-index:5}
+</style>
+</head>
+<body>
+<div class="author-tag">GUI: Adam Oubtrou &nbsp;|&nbsp; Backend: Adam Oubtrou, William Yin, Jieheng Cao</div>
+<div id="app">
+<aside>
+  <h1>Belt Control</h1>
+  <div class="chips"><span class="chip" id="chConn">…</span><span class="chip" id="chStop">…</span></div>
+  <button id="btnStop" class="bigstop">EMERGENCY STOP<small>all belts, both intersections</small></button>
+
+  <h2>Network</h2>
+  <div style="display:grid;gap:4px">
+    <label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="radio" name="net" value="two"> Two intersections (A + B)</label>
+    <label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="radio" name="net" value="one"> One intersection</label>
+  </div>
+  <div id="netPick" style="display:none;margin-top:6px"><label>Which intersection is it?</label>
+    <select id="netSingle"><option value="A">Intersection A</option><option value="B">Intersection B</option></select></div>
+  <div class="kv" id="netNote"></div>
+
+  <h2>Boards</h2>
+  <div class="g8">
+    <span data-inter="A">ESP32 A</span><input type="text" id="espA" data-inter="A" placeholder="e.g. 192.168.1.201"><button class="tbtn" data-inter="A" id="tA" title="Checks the board is reachable and has belt control. Nothing is changed.">Test</button>
+    <span data-inter="B">ESP32 B</span><input type="text" id="espB" data-inter="B" placeholder="e.g. 192.168.1.202"><button class="tbtn" data-inter="B" id="tB" title="Checks the board is reachable and has belt control. Nothing is changed.">Test</button>
+  </div>
+  <button class="primary" id="btnSaveIp" style="width:100%;margin-top:10px">Save &amp; connect</button>
+  <div class="kv">Just the IP, no http:// or paths. If you leave these blank, the IPs saved in the camera monitor are used. <b>Test</b> checks what is typed in the box, even before you save, and changes nothing.</div>
+
+  <div id="linkSec">
+  <h2>Linking</h2>
+  <div class="switch"><div><b>Link A and B</b><div class="kv" style="margin:0" id="linkNote">Each intersection is set on its own</div></div><div class="sw" id="sw"></div></div>
+  <div class="kv">When on, any change you make to one intersection is applied to the other one too. Emergency stop always hits both.</div>
+  </div>
+
+  <button style="width:100%;margin-top:10px" id="btnMonitor" hidden>Camera monitor…</button>
+</aside>
+
+<main>
+  <div class="tb">Conveyor Belts</div>
+  <div class="top">
+    <h1>Belt speeds</h1><span class="tag" id="tagMode"></span><span class="sp"></span>
+  </div>
+
+  <div class="boxes" id="boxes"></div>
+
+  <div class="grid2" style="margin-top:14px">
+    <div class="box"><h3>Log</h3><div id="logbox"></div></div>
+  </div>
+</main>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const api=(url,opt={})=>fetch(url,{cache:'no-store',...opt,headers:{'X-Requested-With':'traffic-gui',...(opt.headers||{})}})
+  .then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j});
+const post=(url,body)=>api(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});
+let S=null,toastT=0,formInit=false,formKey='',netBusy=false;
+const hold={A:{},B:{}};
+const HOLD_MS=4000;
+
+function toast(msg,bad,ms){const t=$('toast');t.textContent=msg;t.className=bad?'bad':'';t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',ms||(bad?12000:2500))}
+
+const MODE_OPTS=[['follow','Follow the lights'],['run','Always run'],['hold','Always stopped']];
+const LANES=['n','s','e','w'];
+const LANE_NAME={n:'North',s:'South',e:'East',w:'West'};
+const LANE_GROUP={n:'N/S',s:'N/S',e:'E/W',w:'E/W'};
+function laneBlock(l){
+  const sp='speed_'+l;
+  return `<div class="lane" data-lane="${l}"><div class="mot"><div class="nm">${LANE_NAME[l]}<span>own motor · follows ${LANE_GROUP[l]} light</span></div>
+    <div class="sl"><input type="range" min="0" max="100" step="1" data-k="${sp}"><input type="number" min="0" max="100" step="1" data-k="${sp}"><span class="u">%</span></div>
+    <div class="prog"><i data-r="${l}bar"></i></div><div class="nowtxt" data-r="${l}now"></div></div>
+    <div class="set">
+      <label>Mode</label><select data-k="mode_${l}">${MODE_OPTS.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('')}</select>
+      <label>Min start power (%)</label><input type="number" min="0" max="60" step="1" data-k="min_power_${l}">
+      <label>When stopped</label><select data-k="brake_${l}"><option value="1">Brake</option><option value="0">Coast</option></select>
+      <label>Reverse motor</label><div class="ck2"><input type="checkbox" data-k="rev_${l}"><span>flip direction</span></div>
+    </div>
+    <button class="tbtn2" data-act="test" data-lane="${l}" title="Runs only the ${LANE_NAME[l]} belt for 3 s at its set speed, whatever the lights are doing.">Test ${LANE_NAME[l]} (3 s)</button></div>`;
+}
+function buildBox(i){
+  const d=document.createElement('div');d.className='box';d.dataset.i=i;
+  d.innerHTML=`<h3>Intersection ${i}</h3>
+    <div class="status" data-r="status">…</div>
+    <div class="lanes">${LANES.map(laneBlock).join('')}</div>
+    <h2>Shared belt behaviour</h2>
+    <div class="set">
+      <label>Yellow speed (% of each lane's set speed)</label><input type="number" min="0" max="100" step="1" data-k="yellow">
+      <div class="help">0 = belt stops as soon as its light turns yellow. Keep this equal to yellow_speed_frac in the policy file.</div>
+      <label>Ramp time (s)</label><input type="number" min="0" max="10" step="0.1" data-k="ramp">
+      <div class="help">Time to go from stopped to full speed (and back). 0 = instant. Applies to all four lanes.</div>
+      <div class="help">Mode "Follow the lights": a belt runs at its set speed on its own green, creeps on its yellow and stops on red. North and South follow the N/S light, East and West follow the E/W light, but each has its own speed and settings.</div>
+    </div>
+    <div class="inline-btns"><button data-act="test" data-lane="" title="Runs the North, South, East and West belts one after another for 3 s each at their set speeds, whatever the lights are doing.">Test all four belts (3 s each)</button></div>`;
+  return d;
+}
+function initForm(){
+  const box=$('boxes');box.innerHTML='';
+  S.network.active.forEach(i=>{
+    const b=buildBox(i);box.appendChild(b);
+    b.querySelectorAll('[data-k]').forEach(el=>{
+      const k=el.dataset.k;
+      el.addEventListener('input',()=>{
+        hold[i][k]=Date.now()+HOLD_MS;
+        if(el.type==='range'||el.type==='number')b.querySelectorAll(`[data-k="${k}"]`).forEach(o=>{if(o!==el&&el.value!=='')o.value=el.value});
+      });
+      el.addEventListener('change',()=>commit(i,k,el));
+    });
+    b.querySelectorAll('[data-act=test]').forEach(t=>t.onclick=()=>testBelts(i,t.dataset.lane||null));
+  });
+  formInit=true;formKey=S.network.active.join('');
+}
+function readControl(el){
+  if(el.type==='checkbox')return el.checked;
+  if(el.dataset.k.startsWith('brake_'))return el.value==='1';
+  if(el.tagName==='SELECT')return el.value;
+  return el.value===''?null:Number(el.value);
+}
+async function commit(i,k,el){
+  const v=readControl(el);
+  if(v===null||Number.isNaN(v)){toast('Enter a number',true);hold[i][k]=0;render();return}
+  hold[i][k]=Date.now()+HOLD_MS;
+  try{
+    const r=await post('/api/belts/settings',{inter:i,settings:{[k]:v}});
+    const bad=r.results.filter(x=>!x.ok);
+    if(bad.length){toast(bad.map(x=>'Board '+x.inter+': '+x.msg).join('\n'),true);r.results.forEach(x=>{if(!x.ok)hold[x.inter][k]=0});hold[i][k]=0}
+    else toast((k.startsWith('speed_')?LANE_NAME[k.slice(6)]+' belt '+v+'%':'Saved')+(r.results.length>1?' (both intersections)':''),false,1500);
+  }catch(e){toast(e.message,true);hold[i][k]=0}
+  setTimeout(()=>{hold[i][k]=0},600);poll();
+}
+async function testBelts(i,lane){
+  try{const r=await post('/api/belts/test',lane?{inter:i,lane}:{inter:i});
+    if(r.results.some(x=>!x.ok))toast(r.results.map(x=>'Board '+x.inter+': '+x.msg).join('\n'),true);
+    else toast('Intersection '+i+': '+(lane?'running the '+LANE_NAME[lane]+' belt, '+r.seconds+' s':'running North, South, East, West in turn, '+r.seconds+' s each'),false,7000)}
+  catch(e){toast(e.message,true)}
+}
+
+const PHASE={NS_GREEN:'N/S green',NS_YELLOW:'N/S yellow',EW_GREEN:'E/W green',EW_YELLOW:'E/W yellow',ALL_RED:'all red'};
+function setIf(el,k,i,val){
+  if(Date.now()<(hold[i][k]||0)||document.activeElement===el&&el.type==='number')return;
+  if(el.type==='checkbox'){el.checked=!!val}
+  else if(el.dataset.k.startsWith('brake_')){el.value=val?'1':'0'}
+  else el.value=val;
+}
+function render(){
+  if(!S)return;
+  const act=S.network.active;
+  if(!formInit||formKey!==act.join(''))initForm();
+  applyNetwork();
+  let anyStop=false,stopNames=[];
+  act.forEach(i=>{
+    const bd=S.boards[i],box=document.querySelector(`.box[data-i=${i}]`),b=bd.belt,set=bd.settings;
+    const usable=bd.online&&!bd.old_firmware;
+    const st=box.querySelector('[data-r=status]');
+    if(S.demo){st.className='status warn';st.innerHTML='<b>DEMO</b> · '+(PHASE[bd.phase]||bd.phase||'')+' · '+(bd.remaining!=null?Number(bd.remaining).toFixed(0)+' s left':'')+' · simulated board, nothing is sent'}
+    else if(!bd.online){st.className='status bad';st.innerHTML='<b>Offline</b> · '+esc(bd.error||'')+(bd.ip?' · '+esc(bd.ip):' · enter the IP on the left')+' · showing last known values'}
+    else if(bd.old_firmware){st.className='status warn';st.innerHTML='<b>Online, but old firmware</b> · re-flash the updated four-lane Intersection'+(i==='A'?'1':'2')+'.ino to get belt control'}
+    else{st.className='status ok';st.innerHTML='<b>Online</b> · '+(PHASE[bd.phase]||bd.phase)+' · '+(bd.remaining!=null?Number(bd.remaining).toFixed(0)+' s left':'')+(b.test?' · <b>TEST RUNNING</b>':'')+(b.estop?' · <b>E-STOPPED</b>':'')}
+    if(b&&b.estop){anyStop=true;stopNames.push(i)}
+    const dis=!(S.demo||usable);
+    box.querySelectorAll('[data-k]').forEach(el=>{el.disabled=dis;setIf(el,el.dataset.k,i,set[el.dataset.k])});
+    box.querySelectorAll('[data-act=test]').forEach(t=>t.disabled=dis||(b&&b.estop));
+    LANES.forEach(k=>{
+      const now=b?Number(b['now_'+k]):0,tgt=set['speed_'+k];
+      box.querySelector(`[data-r=${k}bar]`).style.width=(b?now:0)+'%';
+      box.querySelector(`[data-r=${k}now]`).innerHTML=b?('Running now: <b>'+now+'%</b> · '+(now>0?'moving':'stopped')+' · set speed '+tgt+'%'):'Set speed '+tgt+'% · no live data';
+    });
+  });
+  S.anyStop=anyStop;
+  const on=act.filter(i=>S.boards[i].online);
+  const cc=$('chConn');
+  cc.textContent=S.demo?'DEMO: boards untouched':on.length===act.length?(act.length===2?'Boards A and B online':'Board '+act+' online'):on.length===1?'Only board '+on[0]+' online':'No board online';
+  cc.className='chip '+(S.demo?'warn':on.length===act.length?'ok':on.length>0?'warn':'bad');
+  const cs=$('chStop');
+  cs.textContent=anyStop?'E-STOPPED ('+stopNames.join(' + ')+')':'Belts enabled';cs.className='chip '+(anyStop?'bad':'ok');
+  const sb=$('btnStop');
+  if(anyStop){sb.className='bigstop resume';sb.innerHTML='Resume belts<small>belts ramp back up with the lights</small>'}
+  else{sb.className='bigstop';sb.innerHTML='EMERGENCY STOP<small>'+(act.length===2?'all belts, both intersections':'all belts, intersection '+act)+'</small>'}
+  $('tagMode').textContent=act.length===1?'Intersection '+act+' only':S.link?'A and B linked':'A and B independent';
+  $('sw').classList.toggle('on',S.link);$('linkNote').textContent=S.link?'Changes go to both intersections':'Each intersection is set on its own';
+  $('btnMonitor').hidden=!S.monitor;
+  [['espA','esp_a'],['espB','esp_b']].forEach(([id,k])=>{const el=$(id);if(document.activeElement!==el&&!el.dataset.dirty)el.value=S[k]||''});
+  const lb=$('logbox');lb.innerHTML='';S.log.slice().reverse().forEach(x=>{const d=document.createElement('div');const s=document.createElement('span');s.textContent=new Date(x.t*1000).toLocaleTimeString()+'  ';d.append(s,x.m);lb.appendChild(d)});
+}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+$('btnStop').onclick=async()=>{
+  const stopped=!!(S&&S.anyStop);
+  if(stopped&&!confirm('Resume the belts?\n\nThey will ramp back up following the traffic lights.'))return;
+  try{const r=await post('/api/belts/estop',{on:!stopped});
+    const bad=r.results.filter(x=>!x.ok&&!x.inactive);
+    if(bad.length)toast((stopped?'COULD NOT RESUME ':'STOP NOT CONFIRMED: ')+bad.map(x=>'board '+x.inter+' ('+x.msg+')').join(', ')+'. Cut the belt power supply if needed.',true,30000);
+    else toast(stopped?'Belts resumed':'All belts stopped',false)}
+  catch(e){toast(e.message+'. Cut the belt power supply if needed.',true,30000)}
+  poll();
+};
+
+async function testIp(key,input,btn){
+  btn.disabled=true;btn.textContent='…';btn.style.color='';
+  try{const r=await post('/api/belts/check',{value:input.value});
+    btn.textContent=r.ok?'✓ OK':'✗ Fail';btn.style.color=r.ok?'var(--ok)':'var(--bad)';
+    toast('ESP32 '+key+': '+r.msg,!r.ok,r.ok?5000:0)}
+  catch(e){btn.textContent='✗ Fail';btn.style.color='var(--bad)';toast(e.message,true)}
+  finally{btn.disabled=false}
+}
+[['A','tA','espA'],['B','tB','espB']].forEach(([k,bid,iid])=>{
+  $(bid).onclick=()=>testIp(k,$(iid),$(bid));
+  $(iid).addEventListener('input',()=>{$(iid).dataset.dirty=1;$(bid).textContent='Test';$(bid).style.color=''});
+});
+$('btnSaveIp').onclick=async()=>{
+  try{await post('/api/belts/config',{esp_a:$('espA').value,esp_b:$('espB').value});
+    $('espA').dataset.dirty='';$('espB').dataset.dirty='';toast('Saved: connecting');poll()}
+  catch(e){toast(e.message,true)}
+};
+$('sw').onclick=async()=>{
+  const on=!S.link;
+  if(on&&!confirm('Link A and B?\n\nFrom now on, every change you make to one intersection is also sent to the other one.'))return;
+  try{await post('/api/belts/config',{link:on});toast(on?'A and B linked':'A and B independent');poll()}catch(e){toast(e.message,true)}
+};
+$('btnMonitor').onclick=()=>{location.href='/'};
+
+function applyNetwork(){
+  const n=S.network;
+  document.querySelectorAll('[data-inter]').forEach(el=>el.style.display=n.active.includes(el.dataset.inter)?'':'none');
+  $('linkSec').style.display=n.active.length===2?'':'none';
+  if(!netBusy){document.querySelector(`input[name=net][value=${n.mode}]`).checked=true;$('netSingle').value=n.single;$('netPick').style.display=n.mode==='one'?'':'none'}
+  $('netNote').textContent=n.mode==='two'?'Both intersections are controlled.':'Only intersection '+n.single+' exists. Intersection '+(n.single==='A'?'B':'A')+' is hidden and its settings are not changed (the emergency stop still reaches it if it has an address).';
+}
+async function changeNet(){
+  const mode=document.querySelector('input[name=net]:checked').value,single=$('netSingle').value;
+  $('netPick').style.display=mode==='one'?'':'none';
+  netBusy=true;
+  try{await post('/api/belts/network',{mode,single});toast(mode==='two'?'Network: two intersections (A and B)':'Network: intersection '+single+' only')}
+  catch(e){toast(e.message,true)}
+  finally{netBusy=false}
+  poll();
+}
+document.querySelectorAll('input[name=net]').forEach(r=>r.onchange=changeNet);$('netSingle').onchange=changeNet;
+
+async function poll(){
+  try{S=await api('/api/belts/state');render()}
+  catch(e){const c=$('chConn');c.textContent='Lost connection to the app';c.className='chip bad'}
+}
+poll();setInterval(poll,1000);
+</script>
+</body>
+</html>

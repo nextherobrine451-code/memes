@@ -1,0 +1,16 @@
+{
+  "name": "adaptive vs baseline",
+  "seed": 1,
+  "block_minutes": 8,
+  "prep_s": 30,
+  "drain_s": 90,
+  "warmup_s": 220,
+  "pairs": 5,
+  "max_retries": 2,
+  "require_all_cameras": true,
+  "scenarios": [
+    {"name": "matched",  "note": "MATCHED demand (cars per 2 min per camera): A NS 14, A EW 10; B NS 10, B EW 14"},
+    {"name": "flipped",  "note": "FLIPPED demand (cars per 2 min per camera): A NS 8, A EW 18; B NS 18, B EW 8"},
+    {"name": "ns_heavy", "note": "NS-HEAVY demand (cars per 2 min per camera): NS 20, EW 6 at both intersections"}
+  ]
+}

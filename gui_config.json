@@ -1,0 +1,26 @@
+{
+  "cameras": {
+    "NS_A_SB": "",
+    "NS_A_NB": "",
+    "EW_A_WB": "192.168.137.185",
+    "EW_A_EB": "192.168.137.158",
+    "NS_B_SB": "192.168.137.163",
+    "NS_B_NB": "192.168.137.237",
+    "EW_B_WB": "192.168.137.184",
+    "EW_B_EB": "192.168.137.184"
+  },
+  "username": "Traffic",
+  "password": "12345678",
+  "rtsp_path": "/stream2",
+  "confidence": 0.49,
+  "window_seconds": 97,
+  "control_interval": 97,
+  "esp_a": "",
+  "esp_b": "",
+  "send_enabled": false,
+  "max_stale": 2,
+  "max_count_age": 180,
+  "clearance_a": 12.0,
+  "clearance_b": 12.0,
+  "model": "policy_belt.json"
+}

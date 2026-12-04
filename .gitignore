@@ -1,0 +1,10 @@
+secrets.h
+gui_config.json
+gui_config_demo.json
+belt_config.json
+counts/
+*.csv
+__pycache__/
+network.json
+network_demo.json
+experiment.lock
